@@ -1,0 +1,9 @@
+# Fichiers à ne pas versionner
+uploads/*
+!uploads/.htaccess
+!uploads/.gitkeep
+!uploads/exemple_*.pdf
+*.log
+.vscode/
+.DS_Store
+Thumbs.db

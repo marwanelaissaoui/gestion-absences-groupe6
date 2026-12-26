@@ -1,0 +1,54 @@
+:root{--bleu:#2f5597;--bleu-c:#e8eef9;--gris:#6b7280;--bord:#e5e7eb;--vert:#15803d;--rouge:#b91c1c;--orange:#b45309}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,Arial,sans-serif;background:#f4f6fa;color:#1f2937}
+a{color:var(--bleu)}
+.nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--bleu);padding:10px 24px}
+.nav a{color:#fff;text-decoration:none;padding:6px 12px;border-radius:6px;opacity:.85}
+.nav a.actif,.nav a:hover{background:rgba(255,255,255,.18);opacity:1}
+.nav .logo{color:#fff;font-weight:700;margin-right:16px}
+.nav .user{margin-left:auto;color:#dbe4f5;font-size:14px}.nav .user a{padding:0;display:inline}
+.conteneur{max-width:1150px;margin:24px auto;padding:0 16px}
+h1{font-size:24px;margin:0 0 16px}h2{font-size:16px;margin:0 0 12px}
+.carte{background:#fff;border:1px solid var(--bord);border-radius:10px;padding:18px;margin-bottom:16px}
+.connexion{max-width:380px;margin:60px auto}
+.formulaire{display:grid;gap:12px;max-width:560px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+label.inline{flex-direction:row;align-items:center;gap:6px;font-weight:400}
+input,select{padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;font-weight:400}
+.btn{display:inline-block;background:var(--bleu);color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer;text-decoration:none}
+.btn.gris{background:#e5e7eb;color:#111}
+.lien{background:none;border:0;color:var(--bleu);cursor:pointer;font:inherit;padding:0;text-decoration:underline}
+.lien.danger{color:var(--rouge)}.lien.succes{color:var(--vert)}
+.entete{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{background:var(--bleu-c);color:var(--bleu);border-radius:999px;padding:2px 10px;font-size:14px;vertical-align:middle}
+.recherche{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.recherche input[name=q]{flex:1;min-width:200px}
+.tableau{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--bord);border-radius:10px;overflow:hidden;font-size:14px}
+.tableau th{background:var(--bleu-c);text-align:left;padding:9px 10px;font-weight:600}
+.tableau td{padding:8px 10px;border-top:1px solid var(--bord)}
+.tableau tfoot td{font-weight:700;background:#fafafa}
+.tableau.compact td,.tableau.compact th{padding:6px 8px}
+.actions-ligne{display:flex;gap:10px;flex-wrap:wrap}.actions-ligne form{margin:0}
+.vide{text-align:center;color:var(--gris);padding:20px}
+.alerte{padding:10px 14px;border-radius:8px;margin-bottom:14px}.alerte ul{margin:0;padding-left:18px}
+.alerte.succes{background:#dcfce7;color:var(--vert)}.alerte.erreur{background:#fee2e2;color:var(--rouge)}
+.statut{padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.statut.justifiee,.statut.accepte{background:#dcfce7;color:var(--vert)}
+.statut.non-justifiee,.statut.refuse{background:#fee2e2;color:var(--rouge)}
+.statut.en-attente{background:#fef3c7;color:var(--orange)}
+.muted{color:var(--gris)}.petit{font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--bord);border-radius:10px;padding:14px;color:var(--gris);font-size:13px}
+.kpi span{display:block;font-size:26px;font-weight:700;color:#111}
+.alerte-kpi span{color:var(--orange)}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
+.barres{display:flex;align-items:flex-end;gap:14px;height:200px;padding-top:20px}
+.barre{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}
+.barre .valeur{width:100%;background:var(--bleu);border-radius:6px 6px 0 0;position:relative;min-height:2px}
+.barre b{position:absolute;top:-18px;width:100%;text-align:center;font-size:12px}
+.barre small{margin-top:6px;color:var(--gris)}
+.ligne-stat{display:grid;grid-template-columns:110px 1fr 30px;gap:10px;align-items:center;margin:10px 0;font-size:14px}
+.jauge{background:#f1f5f9;border-radius:999px;height:12px;overflow:hidden}.jauge div{height:100%}
+.jauge .justifiee{background:var(--vert)}.jauge .non-justifiee{background:var(--rouge)}.jauge .en-attente{background:#f59e0b}
+.pied{text-align:center;color:var(--gris);font-size:12px;padding:24px}
+@media print{.nav,.pied{display:none}}
