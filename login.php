@@ -27,6 +27,6 @@ require 'includes/header.php';
     <label>Mot de passe <input type="password" name="mot_de_passe" required></label>
     <button class="btn">Se connecter</button>
   </form>
-  <p class="muted petit">Compte de démonstration : admin / admin123</p>
+  <p class="muted petit">Identifiants de démonstration communiqués à l'enseignante.</p>
 </div>
 <?php require 'includes/footer.php'; ?>

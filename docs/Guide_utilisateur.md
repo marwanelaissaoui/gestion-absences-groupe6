@@ -1,7 +1,7 @@
 # Guide utilisateur – Gestionnaire des absences
 
 ## 1. Connexion
-Ouvrir l'application puis saisir l'identifiant et le mot de passe (démonstration : **admin / admin123**).
+Ouvrir l'application puis saisir l'identifiant et le mot de passe (identifiants de démonstration communiqués à l'enseignante).
 Le bouton **Déconnexion** (en haut à droite) ferme la session.
 
 ## 2. Tableau de bord

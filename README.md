@@ -12,7 +12,7 @@ tableau de bord statistique et exports Excel / PDF.
 2. Ouvrir http://localhost/phpmyadmin → onglet **Importer** → choisir `sql/gestion_absences.sql` → **Exécuter**.
 3. Le dossier du projet est déjà dans `C:\xampp\htdocs\TPs PHP\gestion_absences`.
 4. Ouvrir http://localhost/TPs%20PHP/gestion_absences/
-5. Se connecter : **admin / admin123**.
+5. Se connecter avec le compte de démonstration (identifiants communiqués à l'enseignante).
 
 > Si votre MySQL a un mot de passe, modifiez `DB_PASS` dans `config.php`.
 

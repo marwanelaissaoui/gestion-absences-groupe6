@@ -54,7 +54,7 @@ CREATE TABLE justificatifs (
   FOREIGN KEY (absence_id) REFERENCES absences(id) ON DELETE CASCADE
 );
 
--- Compte administrateur : admin / admin123 (mot de passe haché avec password_hash)
+-- Compte administrateur de démonstration (mot de passe haché avec password_hash)
 INSERT INTO utilisateurs (login, mot_de_passe, role) VALUES
 ('admin', '$2y$10$kdiwRMBOvcVkMg.aWH6.MOoyKH/xabrq9A3qIIscOGFF0KFQZ5YPm', 'admin');
 
