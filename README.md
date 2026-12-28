@@ -47,3 +47,4 @@ gestion_absences/
 | T15 | `docs/Guide_utilisateur.md` |
 | T16 | `docs/Documentation_technique.md` |
 | T17 / T18 | planning mis à jour, modules intégrés dans une seule application |
+EL ALAMY ALI : Documentation fonctionnelle et cahier de tests
