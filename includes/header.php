@@ -31,7 +31,7 @@ $actif = function (string $href) use ($page, $action_courante): bool {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($titre ?? APP_SOUS_TITRE) ?> – <?= e(APP_NOM) ?></title>
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=<?= @filemtime(__DIR__ . '/../assets/style.css') ?: 2 ?>">
 </head>
 <body class="<?= $u ? 'app' : 'publique' ?>">
 <?php if ($u): ?>
