@@ -4,7 +4,8 @@
  * La page appelante définit $cfg : table, titres et champs.
  */
 require_once __DIR__ . '/fonctions.php';
-exiger_connexion();
+exiger_role(...$cfg['roles']);
+$peut_modifier = est_admin();
 
 $table  = $cfg['table'];
 $champs = $cfg['champs'];               // ['cne' => ['CNE', 20, true], ...] : libellé, longueur max, obligatoire
@@ -14,6 +15,8 @@ $id     = (int)($_GET['id'] ?? 0);
 $erreurs = [];
 $valeurs = array_fill_keys(array_keys($champs), '');
 $valeurs['email'] = '';
+
+if ($action !== 'liste' && !$peut_modifier) exiger_role('admin');
 
 // ---------- Suppression ----------
 if ($action === 'supprimer' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -93,7 +96,7 @@ $titre = $cfg['titre'];
 require __DIR__ . '/header.php'; ?>
 <div class="entete">
   <h1><?= e($cfg['titre']) ?> <span class="badge"><?= count($lignes) ?></span></h1>
-  <a class="btn" href="<?= $cfg['page'] ?>?action=ajouter">+ Ajouter</a>
+  <?php if ($peut_modifier): ?><a class="btn" href="<?= $cfg['page'] ?>?action=ajouter">+ Ajouter</a><?php endif; ?>
 </div>
 <form class="recherche"><input name="q" value="<?= e($q) ?>" placeholder="Rechercher (nom, prénom, <?= e($champs[$cle][0]) ?>, <?= e($champs[$cfg['groupe_col']][0]) ?>)…"><button class="btn gris">Rechercher</button></form>
 <table class="tableau">
@@ -106,9 +109,10 @@ require __DIR__ . '/header.php'; ?>
       <td><a href="absences.php?type=<?= $cfg['type'] ?>&personne=<?= $l['id'] ?>"><?= (int)$l['nb_abs'] ?></a></td>
       <td><?= (float)$l['heures'] ?> h</td>
       <td><div class="actions-ligne">
+        <?php if (!$peut_modifier): ?><a href="absences.php?action=ajouter&personne=<?= $cfg['type'] ?>:<?= $l['id'] ?>">+ Absence</a><?php else: ?>
         <a href="<?= $cfg['page'] ?>?action=modifier&id=<?= $l['id'] ?>">Modifier</a>
         <form method="post" action="<?= $cfg['page'] ?>?action=supprimer&id=<?= $l['id'] ?>" onsubmit="return confirm('Supprimer cette personne et toutes ses absences ?')">
-          <?= csrf_champ() ?><button class="lien danger">Supprimer</button></form>
+          <?= csrf_champ() ?><button class="lien danger">Supprimer</button></form><?php endif; ?>
       </div></td>
     </tr>
   <?php endforeach; if (!$lignes): ?><tr><td colspan="10" class="vide">Aucun résultat.</td></tr><?php endif; ?>

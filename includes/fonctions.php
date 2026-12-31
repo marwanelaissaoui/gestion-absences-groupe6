@@ -19,6 +19,53 @@ function exiger_connexion(): void {
     if (empty($_SESSION['utilisateur'])) rediriger('login.php');
 }
 
+/* ---------- Rôles : admin (Directeur) et parent ---------- */
+const ROLES = ['admin' => 'Directeur', 'parent' => 'Parent'];
+
+function role(): string { return $_SESSION['utilisateur']['role'] ?? ''; }
+function libelle_role(?string $r = null): string { return ROLES[$r ?? role()] ?? 'Utilisateur'; }
+function est_admin(): bool { return role() === 'admin'; }
+function est_parent(): bool { return role() === 'parent'; }
+
+/** Réserve une page (ou une action) à certains rôles. */
+function exiger_role(string ...$roles): void {
+    exiger_connexion();
+    if (!in_array(role(), $roles, true)) {
+        flash('erreur', "Cette page n'est pas accessible avec votre profil (" . libelle_role() . ').');
+        rediriger('index.php');
+    }
+}
+
+/** Identifiants des enfants suivis par le parent connecté. */
+function enfants_ids(): array {
+    static $ids = null;
+    if ($ids !== null) return $ids;
+    $st = db()->prepare('SELECT id FROM etudiants WHERE parent_id = ?');
+    $st->execute([(int)($_SESSION['utilisateur']['id'] ?? 0)]);
+    return $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/**
+ * Restriction SQL des absences selon le rôle : le parent voit seulement ses enfants,
+ * le directeur tout. Renvoie [condition, paramètres].
+ */
+function portee_absences(string $alias = 'a'): array {
+    if (est_parent()) {
+        $ids = enfants_ids() ?: [0];
+        return ["$alias.type_personne = 'etudiant' AND $alias.personne_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ')', $ids];
+    }
+    return ['1 = 1', []];
+}
+
+/** Vérifie qu'une absence est visible par l'utilisateur connecté. */
+function absence_visible(array $a): bool {
+    if (est_parent()) return $a['type_personne'] === 'etudiant' && in_array((int)$a['personne_id'], enfants_ids(), true);
+    return true;
+}
+
+/** Classe CSS d'un statut (Justifiée → justifiee). */
+function classe_statut(string $s): string { return strtolower(str_replace(['é', ' '], ['e', '-'], $s)); }
+
 /** Jeton CSRF pour sécuriser les formulaires. */
 function csrf_token(): string {
     if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));

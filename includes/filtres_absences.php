@@ -1,7 +1,8 @@
 <?php
 /** Construit le WHERE des absences à partir des filtres GET (utilisé par la liste et les exports). */
 function filtres_absences(array $g): array {
-    $where = []; $params = [];
+    [$cond, $params] = portee_absences();
+    $where = [$cond];
     if (in_array($g['type'] ?? '', ['etudiant', 'employe'])) { $where[] = 'a.type_personne = ?'; $params[] = $g['type']; }
     if (!empty($g['personne'])) { $where[] = 'a.personne_id = ?'; $params[] = (int)$g['personne']; }
     if (in_array($g['statut'] ?? '', STATUTS_ABSENCE)) { $where[] = 'a.statut = ?'; $params[] = $g['statut']; }
