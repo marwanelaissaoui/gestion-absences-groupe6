@@ -35,7 +35,7 @@ if ($format === 'excel') {
 ?>
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><title>Rapport des absences – <?= date('d-m-Y') ?></title>
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=<?= @filemtime(__DIR__ . '/assets/style.css') ?: 2 ?>">
 <style>body{background:#fff} .imprimer{max-width:none;padding:20px} @media print{.non-imprime{display:none}}</style></head>
 <body onload="window.print()">
 <div class="imprimer">
