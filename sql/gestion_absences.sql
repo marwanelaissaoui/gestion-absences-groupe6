@@ -8,7 +8,8 @@ CREATE TABLE utilisateurs (
   id INT AUTO_INCREMENT PRIMARY KEY,
   login VARCHAR(50) NOT NULL UNIQUE,
   mot_de_passe VARCHAR(255) NOT NULL,
-  role VARCHAR(20) NOT NULL DEFAULT 'admin'
+  role VARCHAR(20) NOT NULL DEFAULT 'admin',   -- admin (Directeur), enseignant, parent
+  nom_complet VARCHAR(100) NULL
 );
 
 CREATE TABLE etudiants (
@@ -18,7 +19,8 @@ CREATE TABLE etudiants (
   prenom VARCHAR(60) NOT NULL,
   filiere VARCHAR(60) NOT NULL,
   groupe VARCHAR(20),
-  email VARCHAR(100)
+  email VARCHAR(100),
+  parent_id INT NULL                           -- compte Parent qui suit cet étudiant
 );
 
 CREATE TABLE employes (
@@ -55,8 +57,10 @@ CREATE TABLE justificatifs (
 );
 
 -- Compte administrateur de démonstration (mot de passe haché avec password_hash)
-INSERT INTO utilisateurs (login, mot_de_passe, role) VALUES
-('admin', '$2y$10$kdiwRMBOvcVkMg.aWH6.MOoyKH/xabrq9A3qIIscOGFF0KFQZ5YPm', 'admin');
+INSERT INTO utilisateurs (login, mot_de_passe, role, nom_complet) VALUES
+('admin', '$2y$10$kdiwRMBOvcVkMg.aWH6.MOoyKH/xabrq9A3qIIscOGFF0KFQZ5YPm', 'admin', 'Administrateur');
+-- Les comptes de démonstration « enseignant » et « parent » sont créés automatiquement
+-- au premier lancement (includes/db.php, fonction migrer()).
 
 INSERT INTO etudiants (cne, nom, prenom, filiere, groupe, email) VALUES
 ('D130012345', 'EL AISSAOUI', 'Marouane', 'IDIA', 'G1', 'marouane@ump.ac.ma'),
