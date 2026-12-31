@@ -8,8 +8,21 @@ $id = (int)($_GET['id'] ?? 0);
 $erreurs = [];
 $extensions = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png'];
 
+$peut_valider = est_admin();
+/** Charge un justificatif avec son absence, seulement s'il est dans le périmètre de l'utilisateur. */
+function justificatif_visible(int $id): ?array {
+    $st = db()->prepare('SELECT j.*, a.type_personne, a.personne_id FROM justificatifs j JOIN absences a ON a.id = j.absence_id WHERE j.id = ?');
+    $st->execute([$id]);
+    $j = $st->fetch();
+    return $j && absence_visible($j) ? $j : null;
+}
+if (in_array($action, ['accepter', 'refuser', 'supprimer', 'telecharger']) && !justificatif_visible($id)) {
+    flash('erreur', 'Justificatif introuvable.'); rediriger('justificatifs.php');
+}
+
 // Valider / refuser : met aussi à jour le statut de l'absence
 if (in_array($action, ['accepter', 'refuser']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    exiger_role('admin');
     verifier_csrf();
     $st = db()->prepare('SELECT absence_id FROM justificatifs WHERE id = ?'); $st->execute([$id]);
     if ($absence = $st->fetchColumn()) {
@@ -22,6 +35,7 @@ if (in_array($action, ['accepter', 'refuser']) && $_SERVER['REQUEST_METHOD'] ===
 }
 
 if ($action === 'supprimer' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    exiger_role('admin');
     verifier_csrf();
     $st = db()->prepare('SELECT * FROM justificatifs WHERE id = ?'); $st->execute([$id]);
     if ($j = $st->fetch()) {
@@ -47,6 +61,7 @@ if ($action === 'deposer') {
     $absence_id = (int)($_GET['absence'] ?? $_POST['absence'] ?? 0);
     $st = db()->prepare(sql_absences() . ' WHERE a.id = ?'); $st->execute([$absence_id]);
     $absence = $st->fetch() ?: rediriger('absences.php');
+    if (!absence_visible($absence)) { flash('erreur', 'Absence introuvable.'); rediriger('absences.php'); }
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         verifier_csrf();
         $commentaire = valider_texte($_POST['commentaire'] ?? '', 'Commentaire', 255, $erreurs, false);
@@ -86,14 +101,16 @@ if ($action === 'deposer') {
 
 // ---------- Liste ----------
 $filtre = in_array($_GET['statut'] ?? '', STATUTS_JUSTIF) ? $_GET['statut'] : '';
-$sql = "SELECT j.*, x.nom, x.prenom, x.date_absence, x.type_personne FROM justificatifs j JOIN (" . sql_absences() . ") x ON x.id = j.absence_id"
+[$cond, $params] = portee_absences();
+$sql = "SELECT j.*, x.nom, x.prenom, x.date_absence, x.type_personne FROM justificatifs j JOIN (" . sql_absences() . " WHERE $cond) x ON x.id = j.absence_id"
      . ($filtre ? ' WHERE j.statut = ?' : '') . ' ORDER BY j.date_depot DESC';
-$st = db()->prepare($sql); $st->execute($filtre ? [$filtre] : []);
+if ($filtre) $params[] = $filtre;
+$st = db()->prepare($sql); $st->execute($params);
 $lignes = $st->fetchAll();
 $titre = 'Justificatifs';
 require 'includes/header.php'; ?>
 <div class="entete"><h1>Justificatifs <span class="badge"><?= count($lignes) ?></span></h1>
-  <a class="btn gris" href="absences.php?statut=Non+justifi%C3%A9e">Absences non justifiées →</a></div>
+  <a class="btn gris" href="absences.php?statut=Non+justifi%C3%A9e"><?= est_parent() ? 'Déposer un justificatif →' : 'Absences non justifiées →' ?></a></div>
 <form class="recherche"><select name="statut" onchange="this.form.submit()"><option value="">Tous les statuts</option><?php foreach (STATUTS_JUSTIF as $s): ?><option <?= $filtre === $s ? 'selected' : '' ?>><?= $s ?></option><?php endforeach; ?></select></form>
 <table class="tableau">
   <thead><tr><th>Déposé le</th><th>Personne</th><th>Absence du</th><th>Fichier</th><th>Commentaire</th><th>Statut</th><th></th></tr></thead>
@@ -105,13 +122,13 @@ require 'includes/header.php'; ?>
       <td><?= e(date('d/m/Y', strtotime($l['date_absence']))) ?></td>
       <td><a href="justificatifs.php?action=telecharger&id=<?= $l['id'] ?>" target="_blank">📎 Voir</a></td>
       <td><?= e($l['commentaire']) ?></td>
-      <td><span class="statut <?= e(strtolower(str_replace(['é', ' '], ['e', '-'], $l['statut']))) ?>"><?= e($l['statut']) ?></span></td>
+      <td><span class="statut <?= e(classe_statut($l['statut'])) ?>"><?= e($l['statut']) ?></span></td>
       <td><div class="actions-ligne">
-        <?php if ($l['statut'] === 'En attente'): ?>
+        <?php if ($l['statut'] === 'En attente' && $peut_valider): ?>
           <form method="post" action="justificatifs.php?action=accepter&id=<?= $l['id'] ?>"><?= csrf_champ() ?><button class="lien succes">Accepter</button></form>
           <form method="post" action="justificatifs.php?action=refuser&id=<?= $l['id'] ?>"><?= csrf_champ() ?><button class="lien danger">Refuser</button></form>
         <?php endif; ?>
-        <form method="post" action="justificatifs.php?action=supprimer&id=<?= $l['id'] ?>" onsubmit="return confirm('Supprimer ce justificatif ?')"><?= csrf_champ() ?><button class="lien danger">Supprimer</button></form>
+        <?php if (est_admin()): ?><form method="post" action="justificatifs.php?action=supprimer&id=<?= $l['id'] ?>" onsubmit="return confirm('Supprimer ce justificatif ?')"><?= csrf_champ() ?><button class="lien danger">Supprimer</button></form><?php endif; ?>
       </div></td>
     </tr>
   <?php endforeach; if (!$lignes): ?><tr><td colspan="7" class="vide">Aucun justificatif.</td></tr><?php endif; ?>

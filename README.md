@@ -1,4 +1,4 @@
-# Gestionnaire des absences – Projet Cloud Computing & Outils Collaboratifs
+# SIJILI – Gestion des Absences – Projet Cloud Computing & Outils Collaboratifs
 
 **Groupe 6 :** EL AISSAOUI Marouane & EL ALAMY Ali – IDIA2, EST Oujda 2026/2027
 **Technologies :** PHP 8 (PDO) · MySQL (XAMPP) · HTML/CSS
@@ -16,18 +16,32 @@ tableau de bord statistique et exports Excel / PDF.
 
 > Si votre MySQL a un mot de passe, modifiez `DB_PASS` dans `config.php`.
 
+## Espaces par rôle (version SIJILI)
+| Rôle | Accès |
+|---|---|
+| **Directeur** (`admin`) | tableau de bord global, gestion des utilisateurs, étudiants, employés, absences, justificatifs, rapports |
+| **Parent** | ses enfants, leurs absences, dépôt de justificatifs |
+
+Le Directeur crée les comptes et rattache les enfants à un parent dans **Gestion des utilisateurs**.
+Sur une base existante, `includes/db.php` ajoute automatiquement les colonnes `utilisateurs.nom_complet`
+et `etudiants.parent_id`, puis crée un compte de démonstration parent (mot de passe haché,
+identifiants communiqués à l'enseignante).
+
 ## Structure
 ```
 gestion_absences/
 ├── config.php                 paramètres BD + uploads
 ├── login.php / logout.php     authentification (password_hash, session)
-├── index.php                  T08 tableau de bord et statistiques
+├── index.php                  T08 tableau de bord (Directeur / Parent)
+├── utilisateurs.php           gestion des comptes et des rôles (Directeur)
+├── enfants.php                espace parents : mes enfants
+├── rapports.php               bilan et exports filtrés
 ├── etudiants.php              T04 CRUD étudiants
 ├── employes.php               T05 CRUD employés
 ├── absences.php               T06 gestion des absences (+ filtres)
 ├── justificatifs.php          T07 dépôt / validation des justificatifs
 ├── export.php                 T09 export Excel (.xls) et PDF
-├── includes/                  db.php, fonctions.php (validations, CSRF), personnes.php, header/footer
+├── includes/                  db.php (+ migration), fonctions.php (rôles, CSRF), ui.php (icônes, graphiques SVG), personnes.php, header/footer
 ├── assets/style.css
 ├── uploads/                   fichiers justificatifs (protégé par .htaccess)
 ├── sql/gestion_absences.sql   T10 base MySQL + données de démonstration

@@ -1,74 +1,135 @@
 <?php
-// T08 – Tableau de bord et statistiques
+// T08 – Tableau de bord SIJILI (espace Directeur et espace Parent)
 require_once 'includes/fonctions.php';
 exiger_connexion();
+require_once 'includes/ui.php';
 $pdo = db();
-$nb_etu = $pdo->query('SELECT COUNT(*) FROM etudiants')->fetchColumn();
-$nb_emp = $pdo->query('SELECT COUNT(*) FROM employes')->fetchColumn();
-$absences = $pdo->query(sql_absences())->fetchAll();
+
+// ---------- Données communes, limitées au périmètre du rôle ----------
+[$cond, $params] = portee_absences();
+$st = $pdo->prepare(sql_absences() . " WHERE $cond ORDER BY a.date_absence DESC, a.id DESC");
+$st->execute($params);
+$absences = $st->fetchAll();
 $nb_abs = count($absences);
-$heures = array_sum(array_column($absences, 'duree_heures'));
 $par_statut = array_fill_keys(STATUTS_ABSENCE, 0);
-$par_mois = [];
-for ($i = 5; $i >= 0; $i--) $par_mois[date('Y-m', strtotime("first day of -$i month"))] = 0;
-$par_personne = [];
-$ce_mois = 0;
+foreach ($absences as $a) $par_statut[$a['statut']] = ($par_statut[$a['statut']] ?? 0) + 1;
+$taux = $nb_abs ? round($par_statut['Justifiée'] * 100 / $nb_abs) : 0;
+$aujourdhui = count(array_filter($absences, fn($a) => $a['date_absence'] === date('Y-m-d')));
+$ce_mois = count(array_filter($absences, fn($a) => substr($a['date_absence'], 0, 7) === date('Y-m')));
+
+$st = $pdo->prepare("SELECT j.*, x.nom, x.prenom, x.date_absence FROM justificatifs j JOIN (" . sql_absences() . " WHERE $cond) x ON x.id = j.absence_id ORDER BY j.date_depot DESC");
+$st->execute($params);
+$justifs = $st->fetchAll();
+$en_attente = count(array_filter($justifs, fn($j) => $j['statut'] === 'En attente'));
+
+// Activité récente : absences enregistrées + justificatifs déposés, du plus récent au plus ancien
+$activite = [];
+foreach (array_slice($absences, 0, 6) as $a) $activite[] = ['t' => $a['cree_le'] ?: $a['date_absence'], 'type' => 'absence', 'qui' => $a['nom'] . ' ' . $a['prenom'], 'quoi' => 'Absence enregistrée', 'detail' => $a['rattachement'] . ' · ' . date('d/m/Y', strtotime($a['date_absence'])), 'statut' => $a['statut']];
+foreach (array_slice($justifs, 0, 6) as $j) $activite[] = ['t' => $j['date_depot'], 'type' => 'justif', 'qui' => $j['nom'] . ' ' . $j['prenom'], 'quoi' => 'Justificatif ' . ($j['statut'] === 'En attente' ? 'déposé' : strtolower($j['statut'])), 'detail' => $j['commentaire'] ?: 'Pièce justificative', 'statut' => $j['statut']];
+usort($activite, fn($x, $y) => strcmp($y['t'], $x['t']));
+$activite = array_slice($activite, 0, 4);
+
+// Histogramme : 5 derniers mois, justifiées / non justifiées
+$mois = [];
+for ($i = 4; $i >= 0; $i--) $mois[date('Y-m', strtotime("first day of -$i month"))] = ['j' => 0, 'n' => 0];
 foreach ($absences as $a) {
-    $par_statut[$a['statut']] = ($par_statut[$a['statut']] ?? 0) + 1;
     $m = substr($a['date_absence'], 0, 7);
-    if (isset($par_mois[$m])) $par_mois[$m] += (float)$a['duree_heures'];
-    if ($m === date('Y-m')) $ce_mois++;
-    $k = $a['type_personne'] . ':' . $a['personne_id'];
-    $par_personne[$k] ??= ['nom' => $a['nom'] . ' ' . $a['prenom'], 'type' => $a['type_personne'], 'n' => 0, 'h' => 0];
-    $par_personne[$k]['n']++; $par_personne[$k]['h'] += (float)$a['duree_heures'];
+    if (!isset($mois[$m])) continue;
+    $a['statut'] === 'Justifiée' ? $mois[$m]['j']++ : $mois[$m]['n']++;
 }
-uasort($par_personne, fn($x, $y) => $y['h'] <=> $x['h']);
-$top = array_slice($par_personne, 0, 5);
-$taux_justif = $nb_abs ? round($par_statut['Justifiée'] * 100 / $nb_abs) : 0;
-$en_attente = $pdo->query("SELECT COUNT(*) FROM justificatifs WHERE statut = 'En attente'")->fetchColumn();
-$max_mois = max(1, max($par_mois));
-$mois_fr = ['01'=>'Janv','02'=>'Févr','03'=>'Mars','04'=>'Avr','05'=>'Mai','06'=>'Juin','07'=>'Juil','08'=>'Août','09'=>'Sept','10'=>'Oct','11'=>'Nov','12'=>'Déc'];
+$etiquettes = array_map(fn($m) => MOIS_FR[substr($m, 5)], array_keys($mois));
+
+$VERT = '#0b6b3a'; $ROUGE = '#d62828'; $GRIS = '#c9ced6'; $BLEU = '#2563eb'; $ORANGE = '#f28c18'; $VERT2 = '#4caf50';
 $titre = 'Tableau de bord';
-require 'includes/header.php'; ?>
-<h1>Tableau de bord</h1>
-<div class="kpis">
-  <div class="kpi"><span><?= $nb_etu ?></span>Étudiants</div>
-  <div class="kpi"><span><?= $nb_emp ?></span>Employés</div>
-  <div class="kpi"><span><?= $nb_abs ?></span>Absences (<?= $heures ?> h)</div>
-  <div class="kpi"><span><?= $ce_mois ?></span>Absences ce mois</div>
-  <div class="kpi"><span><?= $taux_justif ?> %</span>Taux de justification</div>
-  <div class="kpi alerte-kpi"><span><?= $en_attente ?></span><a href="justificatifs.php?statut=En+attente">Justificatifs à traiter</a></div>
-</div>
-<div class="grille">
-  <section class="carte">
-    <h2>Heures d'absence par mois</h2>
-    <div class="barres">
-      <?php foreach ($par_mois as $m => $h): ?>
-        <div class="barre"><div class="valeur" style="height: <?= round($h * 100 / $max_mois) ?>%"><b><?= $h ?></b></div><small><?= $mois_fr[substr($m, 5)] ?></small></div>
-      <?php endforeach; ?>
+require 'includes/header.php';
+
+if (est_parent()):
+    // =================== ESPACE PARENTS ===================
+    $nb_enfants = count(enfants_ids());
+    $non_justif = $nb_abs - $par_statut['Justifiée'];
+    echo banniere('Bienvenue sur votre espace parents', 'Suivez facilement les absences de vos enfants'); ?>
+    <div class="kpis kpis-3">
+      <?= carte_kpi('enfants', 'vert', 'Mes enfants', $nb_enfants) ?>
+      <?= carte_kpi('calendrier', 'rouge', 'Total des absences', $nb_abs, $ce_mois . ' ce mois-ci') ?>
+      <?= carte_kpi('check', 'vert', 'Justificatifs déposés', count($justifs), $en_attente ? $en_attente . ' en attente de validation' : '') ?>
     </div>
-  </section>
-  <section class="carte">
-    <h2>Répartition par statut</h2>
-    <?php foreach ($par_statut as $s => $n): $p = $nb_abs ? round($n * 100 / $nb_abs) : 0; ?>
-      <div class="ligne-stat"><span><?= $s ?></span><div class="jauge"><div class="<?= e(strtolower(str_replace(['é', ' '], ['e', '-'], $s))) ?>" style="width: <?= $p ?>%"></div></div><b><?= $n ?></b></div>
-    <?php endforeach; ?>
-  </section>
-  <section class="carte">
-    <h2>Top 5 des personnes les plus absentes</h2>
-    <table class="tableau compact"><thead><tr><th>Personne</th><th>Type</th><th>Absences</th><th>Heures</th></tr></thead><tbody>
-    <?php foreach ($top as $t): ?><tr><td><?= e($t['nom']) ?></td><td><?= $t['type'] === 'etudiant' ? 'Étudiant' : 'Employé' ?></td><td><?= $t['n'] ?></td><td><?= $t['h'] ?> h</td></tr><?php endforeach; ?>
-    <?php if (!$top): ?><tr><td colspan="4" class="vide">Aucune absence.</td></tr><?php endif; ?>
-    </tbody></table>
-  </section>
-  <section class="carte">
-    <h2>Dernières absences</h2>
-    <table class="tableau compact"><thead><tr><th>Date</th><th>Personne</th><th>Statut</th></tr></thead><tbody>
-    <?php usort($absences, fn($x, $y) => strcmp($y['date_absence'], $x['date_absence'])); foreach (array_slice($absences, 0, 5) as $a): ?>
-      <tr><td><?= e(date('d/m/Y', strtotime($a['date_absence']))) ?></td><td><?= e($a['nom'] . ' ' . $a['prenom']) ?></td><td><span class="statut <?= e(strtolower(str_replace(['é', ' '], ['e', '-'], $a['statut']))) ?>"><?= e($a['statut']) ?></span></td></tr>
-    <?php endforeach; ?>
-    </tbody></table>
-    <p><a href="absences.php">Voir toutes les absences →</a></p>
-  </section>
-</div>
-<?php require 'includes/footer.php';
+    <div class="grille-2">
+      <section class="carte" id="statistiques"><h2><?= icone('stats') ?> Répartition des absences</h2>
+        <div class="donut-bloc"><?= donut([['Absences justifiées', $par_statut['Justifiée'], $VERT], ['Absences non justifiées', $non_justif, $ROUGE]], [(string)$nb_abs, 'Total'], 200) ?>
+          <?= legende([['Absences justifiées', $par_statut['Justifiée'], $VERT], ['Absences non justifiées', $non_justif, $ROUGE]]) ?></div>
+      </section>
+      <section class="carte"><div class="carte-titre"><h2><?= icone('historique') ?> Dernières activités</h2><a class="btn" href="absences.php">Voir tout →</a></div>
+        <ul class="chrono">
+        <?php foreach ($activite as $x): $ok = $x['type'] === 'justif' || $x['statut'] === 'Justifiée'; ?>
+          <li class="<?= $ok ? 'ok' : 'ko' ?>"><span class="chrono-ico"><?= icone($ok ? 'fichier' : 'alerte') ?></span>
+            <div><b><?= e(date('d/m/Y', strtotime($x['t']))) ?> – <?= e($x['type'] === 'absence' ? 'Absence de votre enfant : ' . $x['qui'] : $x['quoi'] . ' (' . $x['qui'] . ')') ?></b>
+            <small><?= e($x['type'] === 'absence' ? 'Statut : ' . $x['statut'] : $x['detail']) ?></small></div></li>
+        <?php endforeach; if (!$activite): ?><li class="vide">Aucune activité pour le moment.</li><?php endif; ?>
+        </ul>
+      </section>
+    </div>
+<?php else:
+    // =================== ESPACE DIRECTEUR ===================
+    $nb_users = (int)$pdo->query('SELECT COUNT(*) FROM utilisateurs')->fetchColumn();
+    $nb_etu = (int)$pdo->query('SELECT COUNT(*) FROM etudiants')->fetchColumn();
+    $nb_emp = (int)$pdo->query('SELECT COUNT(*) FROM employes')->fetchColumn();
+    $filieres = $pdo->query('SELECT filiere, COUNT(*) AS n FROM etudiants GROUP BY filiere ORDER BY n DESC')->fetchAll();
+    $couleurs = [$BLEU, $ORANGE, $VERT2, $ROUGE, '#8e44ad', '#16a085'];
+    $parts_fil = [];
+    foreach ($filieres as $i => $f) $parts_fil[] = [$f['filiere'], (int)$f['n'], $couleurs[$i % count($couleurs)]];
+    echo banniere('Bienvenue sur votre espace Directeur', 'Gérez efficacement la gestion des absences au sein de votre établissement'); ?>
+    <div class="kpis">
+      <?= carte_kpi('utilisateurs', 'vert', 'Total des personnes', $nb_etu + $nb_emp, $nb_etu . ' étudiants · ' . $nb_emp . ' employés · ' . $nb_users . ' comptes') ?>
+      <?= carte_kpi('calendrier', 'rouge', "Absences aujourd'hui", $aujourdhui, $ce_mois . ' ce mois-ci · ' . $nb_abs . ' au total') ?>
+      <?= carte_kpi('check', 'vert', 'Absences justifiées', $taux . '%') ?>
+      <?= carte_kpi('fichier', 'bleu', 'Justificatifs en attente', $en_attente) ?>
+    </div>
+    <div class="grille-2 large-gauche">
+      <section class="carte" id="statistiques"><h2><?= icone('stats') ?> Statistiques générales <span class="muted petit">(5 derniers mois)</span></h2>
+        <div class="stats-bloc">
+          <div class="stats-histo">
+            <ul class="legende ligne"><li><span class="puce" style="background:<?= $VERT ?>"></span>Absences justifiées</li><li><span class="puce" style="background:<?= $ROUGE ?>"></span>Absences non justifiées</li></ul>
+            <?= histogramme($etiquettes, ['Justifiées' => [$VERT, array_column($mois, 'j')], 'Non justifiées' => [$ROUGE, array_column($mois, 'n')]]) ?>
+          </div>
+          <div class="stats-donut"><?= donut([['Justifiées', $par_statut['Justifiée'], $VERT], ['Non justifiées', $nb_abs - $par_statut['Justifiée'], $ROUGE]], [$taux . '%', 'Justifiées'], 170) ?>
+            <ul class="legende ligne"><li><span class="puce" style="background:<?= $VERT ?>"></span>Justifiées</li><li><span class="puce" style="background:<?= $ROUGE ?>"></span>Non justifiées</li></ul></div>
+        </div>
+      </section>
+      <section class="carte"><h2><?= icone('etudiant') ?> Répartition par filière</h2>
+        <div class="donut-bloc"><?= donut($parts_fil, [(string)$nb_etu, 'Étudiants'], 190) ?><?= legende($parts_fil) ?></div>
+      </section>
+    </div>
+    <div class="grille-2 large-gauche">
+      <section class="carte"><div class="carte-titre"><h2><?= icone('historique') ?> Activité récente</h2><a class="btn gris" href="absences.php">Voir tout →</a></div>
+        <table class="tableau compact"><thead><tr><th>Date</th><th>Personne</th><th>Action</th><th>Détails</th></tr></thead><tbody>
+        <?php foreach ($activite as $x): ?>
+          <tr><td><?= e(date('d/m/Y H:i', strtotime($x['t']))) ?></td><td><?= e($x['qui']) ?></td><td><?= e($x['quoi']) ?></td><td><?= e($x['detail']) ?></td></tr>
+        <?php endforeach; if (!$activite): ?><tr><td colspan="4" class="vide">Aucune activité.</td></tr><?php endif; ?>
+        </tbody></table>
+      </section>
+      <section class="carte"><h2><?= icone('eclair') ?> Actions rapides</h2>
+        <div class="actions-rapides">
+          <?= action_rapide('utilisateurs.php', 'utilisateurs', 'Gérer les utilisateurs', 'vert') ?>
+          <?= action_rapide('etudiants.php', 'etudiant', 'Consulter les étudiants', 'rouge') ?>
+          <?= action_rapide('absences.php', 'calendrier', 'Voir les absences', 'vert') ?>
+          <?= action_rapide('rapports.php', 'stats', 'Voir les statistiques', 'bleu') ?>
+        </div>
+      </section>
+    </div>
+    <?php // Top 5 des personnes les plus absentes (en heures)
+      $par_personne = [];
+      foreach ($absences as $a) {
+          $k = $a['type_personne'] . ':' . $a['personne_id'];
+          $par_personne[$k] ??= ['nom' => $a['nom'] . ' ' . $a['prenom'], 'type' => $a['type_personne'], 'ratt' => $a['rattachement'], 'n' => 0, 'h' => 0];
+          $par_personne[$k]['n']++; $par_personne[$k]['h'] += (float)$a['duree_heures'];
+      }
+      uasort($par_personne, fn($x, $y) => $y['h'] <=> $x['h']); ?>
+    <section class="carte"><h2><?= icone('alerte') ?> Top 5 des personnes les plus absentes</h2>
+      <table class="tableau compact"><thead><tr><th>Personne</th><th>Type</th><th>Filière / service</th><th>Absences</th><th>Heures</th></tr></thead><tbody>
+      <?php foreach (array_slice($par_personne, 0, 5) as $t): ?>
+        <tr><td><?= e($t['nom']) ?></td><td><?= $t['type'] === 'etudiant' ? 'Étudiant' : 'Employé' ?></td><td><?= e($t['ratt']) ?></td><td><?= $t['n'] ?></td><td><?= $t['h'] ?> h</td></tr>
+      <?php endforeach; if (!$par_personne): ?><tr><td colspan="5" class="vide">Aucune absence.</td></tr><?php endif; ?>
+      </tbody></table>
+    </section>
+<?php endif;
+require 'includes/footer.php';

@@ -8,6 +8,7 @@ define('DB_PORT', getenv('MYSQLPORT') ?: '3306');
 define('DB_NAME', getenv('MYSQLDATABASE') ?: 'gestion_absences');
 define('DB_USER', getenv('MYSQLUSER') ?: 'root');
 define('DB_PASS', getenv('MYSQLPASSWORD') ?: '');   // XAMPP : mot de passe vide par défaut
-define('APP_NOM', 'Gestionnaire des absences');
+define('APP_NOM', 'SIJILI');
+define('APP_SOUS_TITRE', 'Gestion des Absences');
 define('UPLOAD_DIR', __DIR__ . '/uploads/');
 define('UPLOAD_MAX', 2 * 1024 * 1024); // 2 Mo
